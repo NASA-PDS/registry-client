@@ -23,6 +23,40 @@ Additional functionality may be built out in the future.
     export REQUEST_SIGNER_COGNITO_PASSWORD=''
   ```
 
+### Reading settings from a harvest configuration
+
+Instead of exporting every variable, point the tool at a PDS Harvest configuration file:
+
+```bash
+HARVEST_CONFIG="${HOME}/.pds/registry-harvest-config-<node>.xml"
+pds-registry-client --harvest-config "${HARVEST_CONFIG}" --matchall /registry/_search
+```
+
+The `<registry>` element of the configuration references a registry connection XML file (a `file://` URI or a
+filesystem path; `app://` references are not supported) and an authorization properties file with `user` and
+`password` entries. The following are read from those files when the matching environment variable is not set:
+
+| Environment variable | Source |
+|---|---|
+| `REQUEST_SIGNER_COGNITO_USER` | `user` in the authorization file |
+| `REQUEST_SIGNER_COGNITO_PASSWORD` | `password` in the authorization file |
+| `REQUEST_SIGNER_CLIENT_ID` | `cognitoClientId` in the connection file |
+| `REQUEST_SIGNER_AOSS_ENDPOINT` | `endpoint` of `cognitoClientId` (or `server_url`) in the connection file |
+
+`REQUEST_SIGNER_AWS_ACCOUNT`, `REQUEST_SIGNER_USER_POOL_ID` and `REQUEST_SIGNER_IDENTITY_POOL_ID` must still be set as
+environment variables.
+
+The parsing classes in `src/pds/aossrequestsigner/harvestconfig` are generated with PyXB from the schemas in
+`harvestconfig/schemas` (copied from [registry-loader](https://github.com/NASA-PDS/registry-loader)). To regenerate:
+
+```bash
+SCHEMAS="src/pds/aossrequestsigner/harvestconfig/schemas"
+pyxbgen --schema-location="${SCHEMAS}/harvest-configuration.xsd" --module=harvest_configuration \
+  --module-prefix=pds.aossrequestsigner.harvestconfig --binding-root=src
+pyxbgen --schema-location="${SCHEMAS}/registry-connection.xsd" --module=registry_connection \
+  --module-prefix=pds.aossrequestsigner.harvestconfig --binding-root=src
+```
+
 ## Developer Quickstart
 
 1. Clone the repository
