@@ -6,6 +6,9 @@ import json
 import os
 import urllib.parse
 from typing import Dict
+from typing import Optional
+
+from pds.aossrequestsigner.errors import MissingSettingError  # type: ignore
 
 
 def parse_path(path_or_url: str) -> str:
@@ -19,6 +22,16 @@ def parse_path(path_or_url: str) -> str:
         raise ValueError(
             ('Could not parse user input (expected either <scheme>://<host>/<path> or "/<path>", ' f"got {path_or_url}")
         )
+
+
+def get_setting(env_var: str, config_value: Optional[str] = None) -> str:
+    """Get a setting from the environment, falling back to a value read from the harvest configuration."""
+    value = os.environ.get(env_var) or config_value
+    if not value:
+        raise MissingSettingError(
+            f"{env_var} is not set and was not found in a harvest configuration (see --harvest-config)"
+        )
+    return value
 
 
 def get_checked_filepath(raw_filepath: str) -> str:

@@ -15,8 +15,13 @@ from typing import Optional
 import requests
 from opensearchpy import RequestsAWSV4SignerAuth
 from pds.aossrequestsigner.credentials import get_credentials_via_cognito_userpass_flow  # type: ignore
+from pds.aossrequestsigner.errors import HarvestConfigError  # type: ignore
+from pds.aossrequestsigner.errors import MissingSettingError  # type: ignore
 from pds.aossrequestsigner.errors import Non200HttpStatusError  # type: ignore
+from pds.aossrequestsigner.harvestconfig.reader import read_harvest_config  # type: ignore
+from pds.aossrequestsigner.harvestconfig.reader import RegistrySettings  # type: ignore
 from pds.aossrequestsigner.utils import get_checked_filepath  # type: ignore
+from pds.aossrequestsigner.utils import get_setting  # type: ignore
 from pds.aossrequestsigner.utils import parse_path
 from pds.aossrequestsigner.utils import process_data_arg
 
@@ -129,6 +134,18 @@ def parse_args() -> argparse.Namespace:
         ),
     )
 
+    args.add_argument(
+        "--harvest-config",
+        dest="harvest_config",
+        default=None,
+        help=(
+            "Path to a harvest configuration file (e.g. ~/.pds/registry-harvest-config-<node>.xml). The registry "
+            "connection and credentials it references are used for any REQUEST_SIGNER_COGNITO_USER, "
+            "REQUEST_SIGNER_COGNITO_PASSWORD, REQUEST_SIGNER_CLIENT_ID and REQUEST_SIGNER_AOSS_ENDPOINT environment "
+            "variables that are not set. REQUEST_SIGNER_AWS_ACCOUNT, REQUEST_SIGNER_USER_POOL_ID and "
+            "REQUEST_SIGNER_IDENTITY_POOL_ID must still be set as environment variables."
+        ),
+    )
     args.add_argument("-p", "--pretty", action="store_true", help="Prettify output with a 2-space-indent JSON format")
     args.add_argument("--noencode", dest="no_url_encode", action="store_true", help="Do not apply url-encoding to path")
     data_group.add_argument("--matchall", dest="apply_match_all", action="store_true", help="Apply match-all OpenSearch query")
@@ -140,16 +157,20 @@ def main():
     """Main."""
     args = parse_args()
 
-    cognito_user = os.environ["REQUEST_SIGNER_COGNITO_USER"]
-    cognito_password = os.environ["REQUEST_SIGNER_COGNITO_PASSWORD"]
+    try:
+        settings = read_harvest_config(args.harvest_config) if args.harvest_config else RegistrySettings()
+        cognito_user = get_setting("REQUEST_SIGNER_COGNITO_USER", settings.user)
+        cognito_password = get_setting("REQUEST_SIGNER_COGNITO_PASSWORD", settings.password)
+        client_id = get_setting("REQUEST_SIGNER_CLIENT_ID", settings.client_id)
+        aoss_endpoint = get_setting("REQUEST_SIGNER_AOSS_ENDPOINT", settings.endpoint)
+    except (HarvestConfigError, MissingSettingError) as err:
+        print(err, file=sys.stderr)
+        exit(1)
 
     aws_account_id = os.environ["REQUEST_SIGNER_AWS_ACCOUNT"]
     aws_region = os.environ.get("AWS_REGION", "us-west-2")
-    client_id = os.environ["REQUEST_SIGNER_CLIENT_ID"]
     user_pool_id = os.environ["REQUEST_SIGNER_USER_POOL_ID"]
     identity_pool_id = os.environ["REQUEST_SIGNER_IDENTITY_POOL_ID"]
-
-    aoss_endpoint = os.environ["REQUEST_SIGNER_AOSS_ENDPOINT"]
 
     match_all_query = {"query": {"match_all": {}}}
 

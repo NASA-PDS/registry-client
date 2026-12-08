@@ -2,6 +2,14 @@ from http import HTTPStatus
 from typing import Optional
 
 
+class HarvestConfigError(ValueError):
+    """A harvest configuration, or a file it references, cannot be read or understood."""
+
+
+class MissingSettingError(ValueError):
+    """A required setting is in neither the environment nor the harvest configuration."""
+
+
 class Non200HttpStatusError(RuntimeError):
     def __init__(self, status_code: int, description: Optional[str] = None):
         if status_code == HTTPStatus.OK:
